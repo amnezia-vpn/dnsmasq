@@ -183,15 +183,20 @@ int lookup_domain(char *domain, int flags, int *lowout, int *highout)
 		     before the query, since no such domain exists. In that case, the loop 
 		     exits via the rc < 0 && high == try path above and this code is
 		     not executed. */
-		  ssize_t len, old = daemon->serverarray[try]->domain_len;
-		  while (++try != daemon->serverarraysz)
+		  ssize_t old = daemon->serverarray[try]->domain_len;
+		  int lo = try + 1, hi = daemon->serverarraysz;
+		  /* The array is sorted longest to shortest domain: binary search for
+		     the first shorter domain instead of scanning the whole length group. */
+		  while (lo < hi)
 		    {
-		      if (old != (len = daemon->serverarray[try]->domain_len))
-			{
-			  crop_query = qlen - len;
-			  break;
-			}
+		      int mid = lo + (hi - lo) / 2;
+		      if (daemon->serverarray[mid]->domain_len == old)
+			lo = mid + 1;
+		      else
+			hi = mid;
 		    }
+		  if (lo != daemon->serverarraysz)
+		    crop_query = qlen - daemon->serverarray[lo]->domain_len;
 		  break;
 		}
 	      low = try;
